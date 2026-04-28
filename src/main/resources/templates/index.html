@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Library Management System</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+<main class="app-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Library desk</p>
+            <h1>Library Management System</h1>
+        </div>
+        <nav class="top-nav" aria-label="Sections">
+            <a href="#books">Books</a>
+            <a href="#loans">Issue/Return</a>
+            <a href="#members">Members</a>
+        </nav>
+    </header>
+
+    <section class="flash success" th:if="${success}" th:text="${success}">Saved</section>
+    <section class="flash error" th:if="${error}" th:text="${error}">Error</section>
+
+    <section class="stats-grid" aria-label="Library summary">
+        <article class="stat-card">
+            <span>Total books</span>
+            <strong th:text="${totalBooks}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Available</span>
+            <strong th:text="${availableCount}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Issued</span>
+            <strong th:text="${issuedCount}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Members</span>
+            <strong th:text="${memberCount}">0</strong>
+        </article>
+        <article class="stat-card danger">
+            <span>Overdue</span>
+            <strong th:text="${overdueLoanCount}">0</strong>
+        </article>
+    </section>
+
+    <section class="layout-grid">
+        <section class="panel" id="books">
+            <div class="panel-header">
+                <h2>Book Catalog</h2>
+                <form class="search-row" method="get" action="/">
+                    <input type="search" name="bookQuery" th:value="${bookQuery}" placeholder="Search title, author, ISBN">
+                    <select name="status">
+                        <option value="ALL" th:selected="${status == 'ALL'}">All</option>
+                        <option value="AVAILABLE" th:selected="${status == 'AVAILABLE'}">Available</option>
+                        <option value="ISSUED" th:selected="${status == 'ISSUED'}">Issued</option>
+                    </select>
+                    <button type="submit">Search</button>
+                </form>
+            </div>
+
+            <form class="inline-form" method="post" th:action="@{/books}" th:object="${bookForm}">
+                <input type="text" th:field="*{title}" placeholder="Book title" required>
+                <input type="text" th:field="*{author}" placeholder="Author" required>
+                <input type="text" th:field="*{category}" placeholder="Category" required>
+                <input type="text" th:field="*{isbn}" placeholder="ISBN" required>
+                <input type="number" th:field="*{publishedYear}" min="1900" placeholder="Year" required>
+                <button type="submit">Add book</button>
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>Category</th>
+                        <th>ISBN</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="book : ${books}">
+                        <td>
+                            <strong th:text="${book.title}">Clean Code</strong>
+                            <span th:text="${book.publishedYear}">2008</span>
+                        </td>
+                        <td th:text="${book.author}">Robert Martin</td>
+                        <td th:text="${book.category}">Programming</td>
+                        <td th:text="${book.isbn}">ISBN</td>
+                        <td>
+                            <span class="status-pill"
+                                  th:classappend="${book.status.name() == 'AVAILABLE'} ? ' available' : ' issued'"
+                                  th:text="${book.status.displayName}">Available</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${books.isEmpty()}">
+                        <td colspan="5" class="empty-cell">No books found.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="panel compact" id="loans">
+            <h2>Issue Book</h2>
+            <form class="stack-form" method="post" th:action="@{/loans}">
+                <label>
+                    Book
+                    <select name="bookId" required>
+                        <option value="">Choose available book</option>
+                        <option th:each="book : ${availableBooks}" th:value="${book.id}" th:text="${book.title + ' - ' + book.author}">Book</option>
+                    </select>
+                </label>
+                <label>
+                    Member
+                    <select name="memberId" required>
+                        <option value="">Choose member</option>
+                        <option th:each="member : ${allMembers}" th:value="${member.id}" th:text="${member.name + ' (' + member.email + ')'}">Member</option>
+                    </select>
+                </label>
+                <label>
+                    Due date
+                    <input type="date" name="dueDate" data-default-due-days="14">
+                </label>
+                <button type="submit">Issue book</button>
+            </form>
+
+            <h2 class="section-gap">Active Loans</h2>
+            <div class="loan-list">
+                <article class="loan-card" th:each="loan : ${loans}" th:classappend="${loan.overdue} ? ' overdue'">
+                    <div>
+                        <strong th:text="${loan.book.title}">Book</strong>
+                        <span th:text="${loan.member.name}">Member</span>
+                        <small>
+                            Due <time th:datetime="${loan.dueDate}" th:text="${loan.dueDate}">2026-05-12</time>
+                        </small>
+                    </div>
+                    <form method="post" th:action="@{/loans/return}">
+                        <input type="hidden" name="loanId" th:value="${loan.id}">
+                        <button class="secondary-button" type="submit">Return</button>
+                    </form>
+                </article>
+                <p class="empty-note" th:if="${loans.isEmpty()}">No active loans.</p>
+            </div>
+        </aside>
+    </section>
+
+    <section class="panel" id="members">
+        <div class="panel-header">
+            <h2>Member Management</h2>
+            <form class="search-row" method="get" action="/">
+                <input type="search" name="memberQuery" th:value="${memberQuery}" placeholder="Search members">
+                <button type="submit">Find</button>
+            </form>
+        </div>
+
+        <form class="inline-form member-form" method="post" th:action="@{/members}" th:object="${memberForm}">
+            <input type="text" th:field="*{name}" placeholder="Member name" required>
+            <input type="email" th:field="*{email}" placeholder="Email" required>
+            <input type="text" th:field="*{phone}" placeholder="Phone" required>
+            <button type="submit">Add member</button>
+        </form>
+
+        <div class="member-grid">
+            <article class="member-card" th:each="member : ${members}">
+                <strong th:text="${member.name}">Member</strong>
+                <span th:text="${member.email}">email@example.com</span>
+                <small th:text="${member.phone}">9999999999</small>
+            </article>
+            <p class="empty-note" th:if="${members.isEmpty()}">No members found.</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>
